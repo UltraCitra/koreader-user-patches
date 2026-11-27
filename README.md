@@ -1,128 +1,131 @@
 # KOReader User Patches
 
-**KOReader User Patches**는 KOReader의 사용성을 개선하고 전자잉크(E-Ink) 기기 환경에 맞게 리소스를 최적화하기 위해 제작한 **Lua 유저 패치 모음**입니다.
+**English** | [한국어](./README.ko.md)
+
+**KOReader User Patches** is a collection of **Lua user patches** built to improve KOReader's usability and optimize resource usage on E-Ink devices.
 
 > [!NOTE]
-> **AI 활용 개발 안내**  
-> 이 프로젝트는 생성형 AI와의 협업을 통해 설계·구현·테스트·문서화된 결과물입니다.  
-> 실기기 독서 환경에서 직접 검증하고 최적화했으나, 기기 모델·KOReader 버전·설치된 플러그인 조합에 따라 예기치 않은 동작이 발생할 수 있으므로 적용 전 기존 설정을 백업해 두시는 것을 권장합니다.
+> **AI-Assisted Development Notice**  
+> This project was designed, implemented, tested, and documented in collaboration with generative AI.  
+> While it has been tested and optimized on real E-Ink hardware, unexpected behavior may occur depending on your device model, KOReader version, or installed plugins. Backing up your existing settings before applying patches is recommended.
 
 ---
 
-## 패치 목록
+## Patch List
 
-| 파일명 | 주요 기능 | 비고 |
+| File | Key Features | Notes |
 | --- | --- | --- |
-| [`2-nodrag.lua`](#1-2-nodraglua) | 팝업 창 드래그 이동 차단 및 메모리 할당 최소화 | 전 버전 호환 |
-| [`2-endoc.lua`](#2-2-endoclua) | 문서 끝 팝업 2버튼 간소화, 1페이지 초기화(옵션), 물리 키 매핑 | 전 언어 지원, 리모컨/볼륨키 대응 |
-| [`2-comicinfo.lua`](#3-2-comicinfolua) | CBZ 내부 `ComicInfo.xml` 자동 파싱 및 북마크 챕터(TOC) 변환 | KOReader `v2025.08` 이상 권장 |
+| [`2-nodrag.lua`](#1-2-nodraglua) | Disables popup window dragging and minimizes memory allocation | Compatible with all versions |
+| [`2-endoc.lua`](#2-2-endoclua) | Simplified 2-button end-of-document dialog, optional page-1 reset, hardware key mapping | All languages, remote/volume key support |
+| [`2-comicinfo.lua`](#3-2-comicinfolua) | Automatic CBZ `ComicInfo.xml` metadata parsing and bookmark-to-TOC conversion | KOReader `v2025.08` or later recommended |
 
 ---
 
-## 주요 패치 상세
+## Patch Details
 
 ### 1. [2-nodrag.lua](./Patches/2-nodrag.lua)
-사전, 각주, 메뉴 등 각종 팝업 창을 조작할 때 손가락이 미세하게 밀려 창이 이동하면서 발생하는 **전자잉크 화면 깜빡임과 잔상을 방지**합니다.
+Prevents **unnecessary E-Ink screen flashes and ghosting** caused by slight finger slips accidentally dragging popup windows (dictionary, footnotes, menus, etc.).
 
-- **안전한 구조 보존**: `MovableContainer`의 필수 메타테이블과 내부 구조는 그대로 보존하면서 드래그 제스처 등록(`init`)과 이동 핸들러만 비활성화합니다.
-- **리소스 최적화**: 팝업 생성 시 불필요한 제스처 객체(`GestureRange`, `Geom`)의 메모리 할당과 터치 시 좌표 연산을 생략합니다.
-- **호환성 유지**: 팝업 내부의 버튼 터치, 스크롤, 본문 페이지 넘김에는 영향을 주지 않으며 `Project: Title` 등 외부 플러그인 환경에서도 충돌 없이 작동합니다.
+- **Safe Structure Preservation**: Preserves essential metatables and internal structure of `MovableContainer` while disabling only drag gesture registration (`init`) and movement handlers.
+- **Resource Optimization**: Skips allocating drag-detection gesture objects (`GestureRange`, `Geom`) on popup creation and eliminates touch coordinate hit-testing overhead.
+- **Full Compatibility**: Normal interactions inside popups—such as button taps, text scrolling, and document page turns—remain unaffected, and it works without conflicts alongside external plugins like `Project: Title`.
 
 ### 2. [2-endoc.lua](./Patches/2-endoc.lua)
-문서를 마지막 페이지까지 읽었을 때 표시되는 팝업을 간소화하고, 다회독 및 연속 열람 편의를 위해 **진행도 초기화와 물리 키 조작 기능**을 추가합니다.
+Streamlines the dialog shown upon reaching the end of a document, adding **progress reset for re-reading and hardware key controls** for smoother sequential reading.
 
-- **전 언어 자동 대응**: 문서 끝 이벤트를 직접 후킹하고 KOReader 내장 번역(`gettext`)을 활용하므로, 한국어·영어·일본어 등 모든 UI 언어 환경에서 문구와 버튼이 자동으로 표시됩니다.
-- **팝업 2버튼 간소화**: 팝업 버튼을 **`파일 탐색기`** 와 **`다음 파일 열기`** 2개로 단순화합니다.
-- **1페이지 자동 초기화 (ON/OFF 옵션)**: 파일 탐색기 이동 또는 다음 파일 열기 실행 시 현재 문서의 독서 진행도를 자동으로 **1페이지**로 되돌립니다. (기본값: 켜짐)
-- **마지막 파일 예외 처리**: 폴더 내 마지막 파일에서 `다음 파일 열기`를 누르면 진행도를 초기화하지 않고 마지막 파일임을 알리는 간략한 알림만 표시합니다.
-- **물리 키 및 리모컨 조작**: 기기 볼륨키 및 블루투스 리모컨(페이지 터너)으로 팝업 옵션을 바로 선택할 수 있습니다.
+- **Automatic All-Language Support**: Hooks the end-of-document event directly and uses KOReader's built-in localization (`gettext`), automatically displaying native dialog text and button labels in Korean, English, Japanese, and all other UI languages.
+- **Simplified 2-Button Dialog**: Reduces the dialog buttons to **`File browser`** and **`Open next file`**.
+- **Auto Reset to Page 1 (ON/OFF Option)**: Automatically resets the current document's reading progress back to **page 1** when returning to the file browser or opening the next file (enabled by default).
+- **Last-File Handling**: When pressing `Open next file` on the last file in a folder, skips resetting progress and displays a concise notification instead.
+- **Hardware Key & Remote Control**: Supports device volume buttons and Bluetooth remotes (page turners) to select dialog actions directly.
 
-| 순정 | 패치 적용 |
+| Stock | Patched |
 | --- | --- |
 | ![original](./img/endoc_original.png) | ![patched](./img/endoc_patched.png) |
 
-| 동작 | 대응하는 입력 키 |
+| Action | Mapped Keys |
 | --- | --- |
-| **파일 탐색기 이동 (+1페이지 초기화)** | 볼륨 상 (`VolumeUp`), 방향키 좌/상 (`Left`, `Up`), `PageUp`, 이전 페이지 키 그룹 (`PgBack`) |
-| **다음 파일 열기 (+1페이지 초기화)** | 볼륨 하 (`VolumeDown`), 방향키 우/하 (`Right`, `Down`), `PageDown`, 다음 페이지 키 그룹 (`PgFwd`) |
+| **File browser (+ reset to page 1)** | `VolumeUp`, `Left`, `Up`, `PageUp`, previous-page key group (`PgBack`) |
+| **Open next file (+ reset to page 1)** | `VolumeDown`, `Right`, `Down`, `PageDown`, next-page key group (`PgFwd`) |
 
 > [!TIP]
-> **커스터마이징 (`TEXT` / `KEYS` / `OPTIONS`)**  
-> 코드 최상단의 설정 블록을 수정해 문구, 키 매핑, 동작 옵션을 간단히 변경할 수 있습니다.
-> - **`TEXT`**: 팝업 제목(`dialog_title`), 버튼 이름(`btn_file_manager`, `btn_next_file`), 마지막 파일 알림(`msg_last_file`) 문구 지정 (`nil` 유지 시 KOReader UI 언어 자동 적용)
-> - **`KEYS`**: 파일 탐색기 이동(`file_manager`) 및 다음 파일 열기(`next_file`)에 대응할 물리 키 이름 목록 편집 (`{}` 지정 시 비활성화)
-> - **`OPTIONS.reset_to_first_page`**: `true` 설정 시 1페이지 초기화 활성화 / `false` 설정 시 마지막 페이지 진행도 유지
+> **Customization (`TEXT` / `KEYS` / `OPTIONS`)**  
+> You can easily customize labels, key bindings, and behavior in the configuration block at the top of the file:
+> - **`TEXT`**: Override dialog title (`dialog_title`), button labels (`btn_file_manager`, `btn_next_file`), and last-file notice (`msg_last_file`) — leave as `nil` to automatically use KOReader's current UI language.
+> - **`KEYS`**: Edit the list of KOReader key names mapped to `file_manager` and `next_file` (set to `{}` to disable).
+> - **`OPTIONS.reset_to_first_page`**: `true` resets progress to page 1 / `false` keeps progress at the last page.
 
 ### 3. [2-comicinfo.lua](./Patches/2-comicinfo.lua)
-`.cbz` 파일 내부의 `ComicInfo.xml`을 문서 엔진(`PdfDocument`) 단계에서 자동으로 읽어옵니다. 메뉴 UI를 건드리지 않으므로 수동 실행 없이 순정 CoverBrowser 및 `Project: Title` 환경과 자연스럽게 연동됩니다.
+Automatically reads `ComicInfo.xml` inside `.cbz` archives at the document engine (`PdfDocument`) layer. Because it does not touch UI menus, it integrates automatically with stock CoverBrowser and `Project: Title` without manual execution.
 
-- **요구 환경**: KOReader `v2025.08` 이상 (내장 `ffi/archiver` 모듈 사용)
-- **메타데이터 자동 매핑**: 파일 스캔 및 열람 시 아래 태그를 자동으로 불러옵니다.
-- **북마크 → 네이티브 챕터(TOC) 변환**: `<Pages>` 블록 내 `Bookmark` 속성이 있는 `<Page>` 항목을 KOReader 목차(TOC)로 변환합니다. (`ComicInfo.xml`의 0-based `Image` 인덱스를 1-based 페이지 번호로 자동 보정)
-- **성능 최적화**: 라이브러리 스캔 시 메타데이터만 단일 패스로 추출하고, 챕터(TOC) 파싱은 실제 도서를 열 때 1회만 지연 실행한 뒤 원본 XML 메모리를 즉시 해제합니다.
+- **Requirement**: KOReader `v2025.08` or later (uses built-in `ffi/archiver`)
+- **Automatic Metadata Mapping**: Automatically extracts the tags below during library scanning and reading.
+- **Bookmark → Native Chapter (TOC) Conversion**: Converts `<Page>` entries with a `Bookmark` attribute inside `<Pages>` into KOReader native TOC entries (automatically converts 0-based `Image` indices in `ComicInfo.xml` to 1-based page numbers).
+- **Performance Optimization**: Extracts only metadata in a single pass during library scanning, lazily parses the TOC once when the book is actually opened, and frees the raw XML string immediately afterward.
 
-| `ComicInfo.xml` 태그 | KOReader 필드 | 비고 |
+| `ComicInfo.xml` Tag | KOReader Field | Notes |
 | --- | --- | --- |
-| `<Title>` | 제목 (`title`) | 미기재 시 기본 파일명 표시 유지 |
-| `<Series>` | 시리즈 (`series`) | 연속물 묶기 및 배지 연동 |
-| `<Number>` (보조: `<Volume>`) | 연속물 색인 (`series_index`) | `"01"`, `"1.5"`, `"1권"`, `"#02"` 등 숫자 자동 추출 |
-| `<Writer>`, `<Penciller>` | 저자 (`authors`) | 중복 제거 후 결합 (미기재 시 `Inker`/`CoverArtist` 보조) |
-| `<Summary>` | 설명 (`description`) | 책 정보 줄거리 표시 |
-| `<Genre>`, `<Tags>` | 키워드 (`keywords`) | 중복 제거 후 결합 |
-| `<LanguageISO>` | 언어 (`language`) | `ko`, `ja`, `en` 등 |
+| `<Title>` | Title (`title`) | Keeps default filename if omitted |
+| `<Series>` | Series (`series`) | Groups series and populates series badges |
+| `<Number>` (fallback: `<Volume>`) | Series index (`series_index`) | Automatically extracts numbers from `"01"`, `"1.5"`, `"1권"`, `"#02"`, `"Vol.3"`, etc. |
+| `<Writer>`, `<Penciller>` | Authors (`authors`) | Deduplicated and joined (falls back to `Inker`/`CoverArtist` if omitted) |
+| `<Summary>` | Description (`description`) | Shown in book information synopsis |
+| `<Genre>`, `<Tags>` | Keywords (`keywords`) | Deduplicated and joined |
+| `<LanguageISO>` | Language (`language`) | `ko`, `ja`, `en`, etc. |
 
 > [!IMPORTANT]
-> **적용 후 주의사항 (캐시 갱신)**  
-> 패치 적용 전에 이미 열어본 폴더의 CBZ 파일은 기존 캐시 DB에 메타데이터가 빈 상태로 저장되어 있을 수 있습니다.  
-> 패치 적용 후 파일 탐색기 설정에서 **캐시된 책 정보 새로 고침**을 실행해 주세요. (이후 새로 추가되는 CBZ 파일부터는 자동으로 인식됩니다.)
+> **Post-Installation Note (Cache Refresh)**  
+> CBZ files in folders you have already browsed prior to installing this patch may still have empty metadata cached in KOReader's database.  
+> After applying the patch, run **Refresh cached book information** in the file browser settings (newly added CBZ files will be recognized automatically).
 
 ---
 
-## 설치 및 사용 방법
+## Installation & Usage
 
-1. 원하는 패치 파일(`.lua`)을 `Patches/` 폴더에서 내려받습니다.
-2. 기기의 KOReader 설정 디렉터리 하위 `patches/` 폴더에 복사한 뒤 KOReader를 재시작합니다.
+1. Download the desired `.lua` patch file(s) from the `Patches/` folder.
+2. Copy them into the `patches/` directory inside your KOReader installation folder, then restart KOReader.
 
 ```text
-<KOReader 디렉터리>/patches/
+<KOReader directory>/patches/
 ├── 2-nodrag.lua
 ├── 2-endoc.lua
 └── 2-comicinfo.lua
 ```
 
-- 기기별 `patches/` 폴더 위치 및 자세한 적용 방법은 [KOReader 공식 문서 (User Patches)](https://koreader.rocks/user_guide/#L2-userpatches)를 참고하세요.
+- For platform-specific `patches/` paths and full details, refer to the [KOReader User Guide (User Patches)](https://koreader.rocks/user_guide/#L2-userpatches).
 
 ---
 
-## 테스트 환경
+## Tested Environment
 
-| 항목 | 사양 / 버전 |
+| Item | Specification / Version |
 | --- | --- |
-| **기기** | Onyx Boox Go 7 컬러 GEN II |
+| **Device** | Onyx Boox Go 7 Color Gen II |
 | **OS** | Android 13 |
 | **KOReader** | `v2026.07.1` |
-| **주요 플러그인** | Project: Title `v3.8.3` |
-| **외부 입력 기기** | 8BitDo Micro (Keyboard 모드) |
+| **Main Plugin** | Project: Title `v3.8.3` |
+| **External Input** | 8BitDo Micro (Keyboard mode) |
 
 ---
 
-## 프로젝트 구조
+## Project Structure
 
 ```text
 koreader-user-patches/
 ├── Patches/
-│   ├── 2-nodrag.lua      # 팝업 창 드래그 이동 비활성화 및 리소스 최적화
-│   ├── 2-endoc.lua       # 문서 끝 팝업 2버튼 간소화, 1페이지 초기화, 물리 키 매핑
-│   └── 2-comicinfo.lua   # CBZ ComicInfo.xml 자동 메타데이터 & 북마크 챕터(TOC) 연동
+│   ├── 2-nodrag.lua      # Disable popup dragging & optimize memory usage
+│   ├── 2-endoc.lua       # Simplified 2-button end-of-doc dialog, page-1 reset & key mapping
+│   └── 2-comicinfo.lua   # Automatic CBZ ComicInfo.xml metadata & bookmark-to-TOC integration
 ├── img/
 │   ├── endoc_original.png
 │   └── endoc_patched.png
 ├── LICENSE               # MIT License
-└── README.md
+├── README.md             # English README
+└── README.ko.md          # Korean README
 ```
 
 ---
 
-## 라이선스
+## License
 
-이 프로젝트는 **MIT License** 하에 배포됩니다. 자세한 내용은 [LICENSE](./LICENSE)를 참고하세요.
+This project is distributed under the **MIT License**. See [LICENSE](./LICENSE) for details.
