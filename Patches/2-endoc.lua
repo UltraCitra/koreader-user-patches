@@ -116,6 +116,15 @@ local function clearPending()
     pending_next_file = false
 end
 
+-- 대기 상태와 잔여 타임아웃 타이머를 함께 해제
+-- Clear pending state together with any scheduled fallback timer
+local function cancelPending()
+    pending_next_file = false
+    if UIManager.unschedule then
+        UIManager:unschedule(clearPending)
+    end
+end
+
 -- 마지막 파일 알림 문구에서 첫 번째 문장만 추출
 -- Extract only the first sentence from the "last file" notification message
 local function shortenToFirstSentence(msg)
@@ -142,7 +151,7 @@ end
 -- Clear the pending flag to prevent resetting to page 1 when there is no next file, and shorten the message.
 InfoMessage.new = function(self, args)
     if pending_next_file and args and args.text == _("This is the last file in the folder. No next file to open.") then
-        pending_next_file = false
+        cancelPending()
         args.text = TEXT.msg_last_file or shortenToFirstSentence(args.text)
     end
     return original_InfoMessage_new(self, args)
@@ -161,7 +170,7 @@ if OPTIONS.reset_to_first_page then
         if not original_func then return nil end
         return function(a, b, c, d)
             if pending_next_file then
-                pending_next_file = false
+                cancelPending()
                 UIManager:broadcastEvent(EVENT_GOTO_FIRST)
                 UIManager:scheduleIn(0, function()
                     original_func(a, b, c, d)
@@ -197,9 +206,11 @@ end
 
 -- [5. 문서 끝 팝업 UI 재구성 / 5. Rebuild End-of-Document Dialog UI]
 ButtonDialog.new = function(self, args)
+    -- args.title이 있을 때만 gettext 비교 수행 (제목 없는 대다수 팝업에서 번역 조회 생략)
+    -- Check gettext only when args.title is present (skips translation lookup on untitled dialogs)
     local is_end_of_doc = args and args.buttons and (
         in_end_of_book
-        or args.title == _("You have reached the end of the document.\nWhat would you like to do?")
+        or (args.title and args.title == _("You have reached the end of the document.\nWhat would you like to do?"))
     )
 
     local triggerFileManager, triggerNextFile
@@ -225,7 +236,7 @@ ButtonDialog.new = function(self, args)
         if cb_file_manager and cb_next_file then
             -- 파일 탐색기 이동 동작 / Action: go to file browser
             triggerFileManager = function()
-                pending_next_file = false
+                cancelPending()
                 if OPTIONS.reset_to_first_page then
                     UIManager:broadcastEvent(EVENT_GOTO_FIRST)
                     UIManager:scheduleIn(0, cb_file_manager)
@@ -236,6 +247,7 @@ ButtonDialog.new = function(self, args)
 
             -- 다음 파일 열기 동작 / Action: open next file
             triggerNextFile = function()
+                cancelPending()
                 pending_next_file = true
                 cb_next_file()
                 if pending_next_file then

@@ -80,6 +80,13 @@ local XML_ENTITIES = {
     amp = "&",
 }
 
+-- <Page> 속성 추출용 사전 정의 패턴 (루프 내 문자열 결합 방지)
+-- Predefined patterns for <Page> attribute extraction (avoids string concatenation inside loops)
+local PAT_BOOKMARK_DQ = '%sBookmark%s*=%s*"([^"]*)"'
+local PAT_BOOKMARK_SQ = "%sBookmark%s*=%s*'([^']*)'"
+local PAT_IMAGE_DQ    = '%sImage%s*=%s*"([^"]*)"'
+local PAT_IMAGE_SQ    = "%sImage%s*=%s*'([^']*)'"
+
 -- [1. 유틸리티: 문자열 정제 및 XML 엔티티 단일 패스 디코딩]
 -- [1. Utilities: String Trimming & Single-Pass XML Entity Decoding]
 local function trim(s)
@@ -211,11 +218,13 @@ local function splitPagesBlock(xml)
             end
             local close_start = sfind(xml, "</Pages>", open_end + 1, true)
             if close_start then
-                local pages_xml = ssub(xml, open_end + 1, close_start - 1)
+                -- 북마크 속성이 <Pages> 블록 내부에 있을 때만 부분 문자열 할당
+                -- Allocate <Pages> substring only when a Bookmark attribute exists inside the block
+                local bm = sfind(xml, "Bookmark", open_end + 1, true)
+                local pages_xml = (bm and bm <= close_start - 8)
+                    and ssub(xml, open_end + 1, close_start - 1)
+                    or nil
                 local meta_xml = ssub(xml, 1, p_start - 1) .. ssub(xml, close_start + 8)
-                if not sfind(pages_xml, "Bookmark", 1, true) then
-                    pages_xml = nil
-                end
                 return meta_xml, pages_xml
             end
             return xml, nil
@@ -288,11 +297,6 @@ local function parseMetaXml(meta_xml)
     return has_any and props or nil
 end
 
-local function extractAttr(attrs, name)
-    return smatch(attrs, "%s" .. name .. '%s*=%s*"([^"]*)"')
-        or smatch(attrs, "%s" .. name .. "%s*=%s*'([^']*)'")
-end
-
 local function compareTocItems(a, b)
     if a.page ~= b.page then
         return a.page < b.page
@@ -310,9 +314,11 @@ local function parsePagesToc(pages_xml)
 
     for attrs in sgmatch(pages_xml, "<Page(%s+.-)/?>") do
         if sfind(attrs, "Bookmark", 1, true) then
-            local bookmark = unescapeXml(extractAttr(attrs, "Bookmark"))
+            local raw_bm = smatch(attrs, PAT_BOOKMARK_DQ) or smatch(attrs, PAT_BOOKMARK_SQ)
+            local bookmark = unescapeXml(raw_bm)
             if bookmark then
-                local img_idx = tonumber(extractAttr(attrs, "Image"))
+                local raw_img = smatch(attrs, PAT_IMAGE_DQ) or smatch(attrs, PAT_IMAGE_SQ)
+                local img_idx = tonumber(raw_img)
                 if img_idx then
                     local p = mfloor(img_idx) + 1 -- 0-based -> 1-based 변환 / Convert 0-based to 1-based index
                     if p < prev_page then
@@ -358,13 +364,22 @@ local function extractComicInfoXml(arc)
     for entry in arc:iterate() do
         local path = entry.path
         if path then
-            local last_b = sbyte(path, -1)
-            -- 'l'/'L'로 끝나는 파일만 선별하여 대다수 이미지 엔트리를 즉시 스킵
-            -- Filter entries ending with 'l'/'L' to immediately skip most image entries
-            if (last_b == 108 or last_b == 76) and #path >= 13 and entry.mode == "file" then
-                local basename = smatch(path, "([^/\\]+)$")
-                if basename and #basename == 13 and slower(basename) == "comicinfo.xml" then
-                    return arc:extractToMemory(path)
+            local len = #path
+            if len >= 13 and entry.mode == "file" then
+                local last_b = sbyte(path, len)
+                -- 끝 바이트('l'/'L'), 파일명 첫 바이트('c'/'C'), 경로 경계('/', '\')를 먼저 바이트 비교해 불필요한 문자열 할당 차단
+                -- Pre-filter by trailing 'l'/'L', leading 'c'/'C', and path boundary ('/', '\') to avoid unnecessary string allocations
+                if last_b == 108 or last_b == 76 then
+                    local first_b = sbyte(path, len - 12)
+                    if first_b == 99 or first_b == 67 then
+                        local prev_b = len > 13 and sbyte(path, len - 13) or nil
+                        if len == 13 or prev_b == 47 or prev_b == 92 then
+                            local basename = len == 13 and path or ssub(path, len - 12)
+                            if slower(basename) == "comicinfo.xml" then
+                                return arc:extractToMemory(path)
+                            end
+                        end
+                    end
                 end
             end
         end
