@@ -16,6 +16,7 @@
 | [`2-nodrag.lua`](#1-2-nodraglua) | Disables popup window dragging | Compatible with all versions |
 | [`2-endoc.lua`](#2-2-endoclua) | Simplified 2-button end-of-document dialog, optional page-1 reset, hardware key mapping | All languages, remote/volume key support |
 | [`2-comicinfo.lua`](#3-2-comicinfolua) | Automatic CBZ `ComicInfo.xml` metadata and bookmark-to-TOC support | KOReader `v2025.08` or later |
+| [`2-panelsave.lua`](#4-2-panelsavelua) | Saves the cropped comic panel from Panel Zoom as a lossless PNG | All languages |
 
 ---
 
@@ -79,6 +80,17 @@ Automatically loads `ComicInfo.xml` metadata and bookmarks from `.cbz` archives.
 > CBZ files in folders you have already browsed prior to installing this patch may still have empty metadata cached in KOReader's database.  
 > After applying the patch, run **Refresh cached book information** in the file browser settings (newly added CBZ files will be recognized automatically).
 
+### 4. [2-panelsave.lua](./Patches/2-panelsave.lua)
+Adds a **`Save`** button to the comic **Panel Zoom** viewer (triggered by long-pressing a panel) to export only the cropped panel as a clean lossless PNG image.
+
+> [!TIP]
+> **Customization (`OPTIONS` / `TEXT`)**  
+> You can adjust save behavior in the configuration block at the top of the file:
+> - **`OPTIONS.save_dir` / `subfolder`**: Set a custom save folder or subfolder (`nil` uses KOReader's default screenshot directory).
+> - **`OPTIONS.png_compression`**: `"default"` (default, fastest), `"high"` (lossless high compression), or `"max"` (smallest size, slower).
+> - **`OPTIONS.close_after_save` / `show_buttons_on_open` / `all_image_viewer`**: Toggle auto-close after saving, showing buttons immediately on open, or enabling the Save button in regular image viewers as well.
+> - **`TEXT.btn_save`**: Override the Save button label (`nil` uses KOReader's UI language automatically).
+
 ---
 
 ## Installation & Usage
@@ -90,7 +102,8 @@ Automatically loads `ComicInfo.xml` metadata and bookmarks from `.cbz` archives.
 <KOReader directory>/patches/
 ├── 2-nodrag.lua
 ├── 2-endoc.lua
-└── 2-comicinfo.lua
+├── 2-comicinfo.lua
+└── 2-panelsave.lua
 ```
 
 - For platform-specific `patches/` paths and full details, refer to the [KOReader User Guide (User Patches)](https://koreader.rocks/user_guide/#L2-userpatches).

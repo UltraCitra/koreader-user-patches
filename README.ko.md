@@ -16,6 +16,7 @@
 | [`2-nodrag.lua`](#1-2-nodraglua) | 팝업 창 드래그 이동 차단 | 전 버전 호환 |
 | [`2-endoc.lua`](#2-2-endoclua) | 문서 끝 팝업 2버튼 간소화, 1페이지 초기화(옵션), 물리 키 매핑 | 전 언어 지원, 리모컨/볼륨키 대응 |
 | [`2-comicinfo.lua`](#3-2-comicinfolua) | CBZ 내부 `ComicInfo.xml` 메타데이터 및 북마크 목차(TOC) 자동 연동 | KOReader `v2025.08` 이상 |
+| [`2-panelsave.lua`](#4-2-panelsavelua) | 만화 패널 줌에서 잘라낸 컷을 무손실 PNG 이미지로 저장 | 전 언어 지원 |
 
 ---
 
@@ -79,6 +80,17 @@
 > 패치 적용 전에 이미 열어본 폴더의 CBZ 파일은 기존 캐시 DB에 메타데이터가 빈 상태로 저장되어 있을 수 있습니다.  
 > 패치 적용 후 파일 탐색기 설정에서 **캐시된 책 정보 새로 고침**을 실행해 주세요. (이후 새로 추가되는 CBZ 파일부터는 자동으로 인식됩니다.)
 
+### 4. [2-panelsave.lua](./Patches/2-panelsave.lua)
+만화 열람 중 컷을 길게 눌러 실행하는 **패널 줌(Panel Zoom)** 하단 바에 **`저장`** 버튼을 추가해, 현재 잘라 보여지는 컷만 여백 없이 무손실 PNG 이미지로 저장합니다.
+
+> [!TIP]
+> **커스터마이징 (`OPTIONS` / `TEXT`)**  
+> 코드 최상단의 설정 블록에서 저장 동작을 간편하게 변경할 수 있습니다.
+> - **`OPTIONS.save_dir` / `subfolder`**: 저장 경로 또는 하위 폴더 지정 (`nil` 유지 시 KOReader 기본 스크린샷 폴더 사용)
+> - **`OPTIONS.png_compression`**: `"default"`(기본값, 가장 빠름), `"high"`(무손실 고압축), `"max"`(최소 용량, 다소 느림)
+> - **`OPTIONS.close_after_save` / `show_buttons_on_open` / `all_image_viewer`**: 저장 후 자동 닫기, 진입 시 버튼 바로 표시, 일반 이미지 뷰어(EPUB 삽화 등) 확장 적용 여부 설정
+> - **`TEXT.btn_save`**: 저장 버튼 문구 지정 (`nil` 유지 시 KOReader UI 언어 자동 적용)
+
 ---
 
 ## 설치 및 사용 방법
@@ -90,7 +102,8 @@
 <KOReader 디렉터리>/patches/
 ├── 2-nodrag.lua
 ├── 2-endoc.lua
-└── 2-comicinfo.lua
+├── 2-comicinfo.lua
+└── 2-panelsave.lua
 ```
 
 - 기기별 `patches/` 폴더 위치 및 자세한 적용 방법은 [KOReader 공식 문서 (User Patches)](https://koreader.rocks/user_guide/#L2-userpatches)를 참고하세요.
