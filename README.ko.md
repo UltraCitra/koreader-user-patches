@@ -88,8 +88,8 @@
 > 코드 최상단의 설정 블록에서 저장 동작을 간편하게 변경할 수 있습니다.
 > - **`OPTIONS.save_dir` / `subfolder`**: 저장 경로 또는 하위 폴더 지정 (`nil` 유지 시 KOReader 기본 스크린샷 폴더 사용)
 > - **`OPTIONS.png_compression`**: `"default"`(기본값, 가장 빠름), `"high"`(무손실 고압축), `"max"`(최소 용량, 다소 느림)
-> - **`OPTIONS.close_after_save` / `show_buttons_on_open` / `all_image_viewer`**: 저장 후 자동 닫기, 진입 시 버튼 바로 표시, 일반 이미지 뷰어(EPUB 삽화 등) 확장 적용 여부 설정
-> - **`TEXT.btn_save`**: 저장 버튼 문구 지정 (`nil` 유지 시 KOReader UI 언어 자동 적용)
+> - **`OPTIONS.close_after_save` / `show_buttons_on_open` / `all_image_viewer`**: 저장 후 자동 닫기(기본값: 켜짐), 진입 시 버튼 바로 표시, 일반 이미지 뷰어(EPUB 삽화 등) 확장 적용 여부 설정
+> - **`TEXT.btn_save` / `msg_saving`**: 저장 버튼 및 저장 중 알림 문구 지정 (`nil` 유지 시 KOReader UI 언어 자동 적용)
 
 ---
 

@@ -49,9 +49,9 @@ local OPTIONS = {
     --   "max"     : high + 브루트포스 스캔라인 필터 (최소 용량, 기기에 따라 수 초 소요 가능)
     png_compression = "default",
 
-    -- 저장 완료 후 패널 줌 창을 자동으로 닫을지 여부
-    -- Automatically close the Panel Zoom viewer after saving
-    close_after_save = false,
+    -- 저장 완료 후 패널 줌 창을 자동으로 닫을지 여부 (기본값: 켜짐)
+    -- Automatically close the Panel Zoom viewer after saving (default: true)
+    close_after_save = true,
 
     -- 패널 줌 진입 시 하단 버튼 바를 즉시 표시할지 여부 (false = 순정과 동일하게 탭 시 표시)
     -- Show bottom button bar immediately when Panel Zoom opens (false = stock tap-to-toggle)
@@ -66,6 +66,9 @@ local TEXT = {
     -- 버튼 문구 (nil이면 KOReader 현재 UI 언어의 "Save" 자동 사용)
     -- Button label (nil = use KOReader's localized "Save")
     btn_save = nil,
+    -- 고압축("high"/"max") 저장 중 표시 문구 (nil이면 현재 UI 언어의 "Save…" 자동 사용)
+    -- Indicator shown while encoding in "high"/"max" mode (nil = localized "Save…")
+    msg_saving = nil,
 }
 -- ============================================================================
 
@@ -306,37 +309,13 @@ end
 
 -- 현재 패널 이미지(BlitBuffer)를 PNG 파일로 저장
 -- Export current panel BlitBuffer directly to PNG
-local function savePanelImage(viewer)
-    ensureSaveModules()
+local is_saving = false
 
-    local bb = viewer.image
-    if (not bb or not bb.writePNG) and viewer._image_wg then
-        bb = viewer._image_wg._bb or viewer._image_wg.image
-    end
-
-    if not bb or not bb.writePNG then
-        UIManager:show(InfoMessage:new{
-            text = _("Cannot save image: unsupported image buffer."),
-            timeout = 2,
-        })
-        return
-    end
-
-    local dir = resolveSaveDir()
-    if not dir then
-        UIManager:show(InfoMessage:new{
-            text = _("Failed to create save directory."),
-            timeout = 2,
-        })
-        return
-    end
-
-    local filepath, filename = buildOutputPath(dir, viewer._panel_save_file, viewer._panel_save_page)
+local function performSave(viewer, bb, filepath, filename, preset, saving_msg)
     local saved, reason = false, nil
 
-    local preset = OPTIONS.png_compression
     if preset == "high" or preset == "max" then
-        local ok, enc_ok, enc_err = pcall(writeCompressedPng, bb, filepath, preset)
+        local ok, enc_ok = pcall(writeCompressedPng, bb, filepath, preset)
         if ok and enc_ok then
             saved = true
         end
@@ -355,19 +334,80 @@ local function savePanelImage(viewer)
         end
     end
 
+    if saving_msg then
+        UIManager:close(saving_msg)
+    end
+    is_saving = false
+
     if saved then
         UIManager:show(InfoMessage:new{
             text = sformat("%s:\n%s", _("Saved"), filename),
             timeout = 2,
         })
-        if OPTIONS.close_after_save then
+        if OPTIONS.close_after_save and viewer.onClose then
             viewer:onClose()
         end
     else
         UIManager:show(InfoMessage:new{
-            text = sformat("%s\n%s", _("Failed to save image."), reason or "unknown error"),
+            text = sformat("%s\n%s", _("Saving failed."), reason or "unknown error"),
             timeout = 3,
         })
+    end
+end
+
+local function savePanelImage(viewer)
+    if is_saving then return end
+    ensureSaveModules()
+
+    local bb = viewer.image
+    if (not bb or not bb.writePNG) and viewer._image_wg then
+        bb = viewer._image_wg._bb or viewer._image_wg.image
+    end
+
+    if not bb or not bb.writePNG then
+        UIManager:show(InfoMessage:new{
+            text = _("Saving failed."),
+            timeout = 2,
+        })
+        return
+    end
+
+    local dir = resolveSaveDir()
+    if not dir then
+        UIManager:show(InfoMessage:new{
+            text = _("Saving failed."),
+            timeout = 2,
+        })
+        return
+    end
+
+    local filepath, filename = buildOutputPath(dir, viewer._panel_save_file, viewer._panel_save_page)
+    local preset = OPTIONS.png_compression
+    is_saving = true
+
+    -- 고압축("high"/"max") 프리셋일 때만 저장 중 팝업을 먼저 표시해 E-Ink 불필요 리프레시 방지
+    -- Show a "Save…" indicator only for "high"/"max" presets to avoid extra E-Ink flashes on "default"
+    if preset == "high" or preset == "max" then
+        local saving_msg = InfoMessage:new{
+            text = TEXT.msg_saving or sformat("%s…", _("Save")),
+            dismissable = false,
+        }
+        UIManager:show(saving_msg)
+        UIManager:forceRePaint()
+        UIManager:nextTick(function()
+            local ok, err = pcall(performSave, viewer, bb, filepath, filename, preset, saving_msg)
+            if not ok then
+                UIManager:close(saving_msg)
+                is_saving = false
+                error(err)
+            end
+        end)
+    else
+        local ok, err = pcall(performSave, viewer, bb, filepath, filename, preset, nil)
+        if not ok then
+            is_saving = false
+            error(err)
+        end
     end
 end
 

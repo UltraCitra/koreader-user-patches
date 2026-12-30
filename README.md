@@ -88,8 +88,8 @@ Adds a **`Save`** button to the comic **Panel Zoom** viewer (triggered by long-p
 > You can adjust save behavior in the configuration block at the top of the file:
 > - **`OPTIONS.save_dir` / `subfolder`**: Set a custom save folder or subfolder (`nil` uses KOReader's default screenshot directory).
 > - **`OPTIONS.png_compression`**: `"default"` (default, fastest), `"high"` (lossless high compression), or `"max"` (smallest size, slower).
-> - **`OPTIONS.close_after_save` / `show_buttons_on_open` / `all_image_viewer`**: Toggle auto-close after saving, showing buttons immediately on open, or enabling the Save button in regular image viewers as well.
-> - **`TEXT.btn_save`**: Override the Save button label (`nil` uses KOReader's UI language automatically).
+> - **`OPTIONS.close_after_save` / `show_buttons_on_open` / `all_image_viewer`**: Toggle auto-close after saving (on by default), showing buttons immediately on open, or enabling the Save button in regular image viewers as well.
+> - **`TEXT.btn_save` / `msg_saving`**: Override the Save button label or saving notice (`nil` uses KOReader's UI language automatically).
 
 ---
 
